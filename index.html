@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lift Log</title>
+<meta name="theme-color" content="#1a237e">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --navy: #1a237e;
+    --ink: #222;
+    --muted: #666;
+    --line: #e2e2e2;
+    --bg: #f7f7f5;
+    --card: #fff;
+    --done: #2e7d32;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 96px; }
+  .eyebrow { letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-size: 13px; }
+  h1 { color: var(--navy); font-size: clamp(28px, 7vw, 44px); margin: 4px 0 6px; line-height: 1.1; }
+  .sub { color: var(--muted); margin: 0 0 16px; }
+
+  nav.tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 14px; }
+  nav.tabs button {
+    flex: 0 0 auto; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; font: inherit; font-size: 14px; cursor: pointer;
+  }
+  nav.tabs button[aria-selected="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+  .card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .card-head h2 { color: var(--navy); margin: 0; font-size: 22px; }
+  .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .bar { height: 5px; background: var(--line); border-radius: 3px; margin: 10px 0 6px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--navy); width: 0; transition: width .2s; }
+
+  .row {
+    display: grid; grid-template-columns: 40px 1fr 96px; align-items: center; gap: 10px;
+    padding: 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .row:last-child { border-bottom: 0; }
+  .row.head { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+              border-bottom: 2px solid var(--navy); padding: 8px 0; }
+  .row input[type=checkbox] { width: 28px; height: 28px; accent-color: var(--done); margin: 0; }
+  .ex-name { font-weight: 600; }
+  .ex-meta { color: var(--muted); font-size: 14px; }
+  .row.done .ex-name { color: var(--done); text-decoration: line-through; }
+  .weight { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 8px;
+            font: inherit; text-align: center; background: #fafafa; }
+  .last { display: block; font-size: 11px; color: var(--muted); text-align: center; margin-top: 2px; }
+
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  button.primary, button.secondary {
+    font: inherit; border-radius: 10px; padding: 12px 18px; cursor: pointer; border: 1px solid var(--navy);
+  }
+  button.primary { background: var(--navy); color: #fff; flex: 1; font-weight: 600; }
+  button.secondary { background: #fff; color: var(--navy); }
+
+  section.history { margin-top: 24px; }
+  section.history h3 { color: var(--navy); margin: 0 0 8px; }
+  .session { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; }
+  .session-head { display: flex; justify-content: space-between; gap: 8px; }
+  .session-head strong { color: var(--navy); }
+  .session ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink); font-size: 14px; }
+  .session li.skipped { color: var(--muted); }
+  .del { background: none; border: 0; color: #b00020; font: inherit; font-size: 13px; cursor: pointer; }
+  .empty { color: var(--muted); }
+  .backup { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .backup button, .backup label { font-size: 14px; }
+  .backup label { display: inline-block; border: 1px solid var(--navy); color: var(--navy);
+                  border-radius: 10px; padding: 12px 18px; cursor: pointer; background: #fff; }
+  .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+           background: #222; color: #fff; padding: 10px 16px; border-radius: 10px; opacity: 0;
+           transition: opacity .2s; pointer-events: none; }
+  .toast.show { opacity: .95; }
+
+  @media (min-width: 640px) {
+    .row { grid-template-columns: 48px 1fr 110px 90px 110px; }
+    .ex-meta.mobile { display: none; }
+  }
+  @media (max-width: 639px) {
+    .col-wide { display: none; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow" id="eyebrow"></div>
+  <h1>Upper/Lower Lifting Plan</h1>
+  <p class="sub">Check off exercises as you complete them. Record your working weight. Tap Log to save each session.</p>
+
+  <nav class="tabs" id="tabs" role="tablist"></nav>
+
+  <div class="card">
+    <div class="card-head"><h2 id="dayTitle"></h2><span class="count" id="count"></span></div>
+    <div class="bar"><div id="bar"></div></div>
+    <div class="row head">
+      <span></span><span>Exercise</span>
+      <span class="col-wide">Sets × Reps</span><span class="col-wide">Rest</span>
+      <span>Weight</span>
+    </div>
+    <div id="rows"></div>
+    <div class="actions">
+      <button class="secondary" id="resetBtn" type="button">Clear</button>
+      <button class="primary" id="logBtn" type="button">Log session</button>
+    </div>
+  </div>
+
+  <section class="history">
+    <h3>History</h3>
+    <div id="history"></div>
+    <div class="backup">
+      <button class="secondary" id="exportBtn" type="button">Export backup</button>
+      <label>Import backup<input type="file" id="importFile" accept="application/json,.json" hidden></label>
+    </div>
+    <p class="note">Your log is stored only on this phone. Export a backup now and then — clearing Chrome's site data or uninstalling the app erases it.</p>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ---------------------------------------------------------------
+   PLAN — edit this to change your program.
+   Each exercise needs a unique id (used to remember your weights).
+   --------------------------------------------------------------- */
+const PLAN = {
+  eyebrow: "4 days per week · Upper / Lower split",
+  days: [
+    { id: "upperA", name: "Upper A", weekday: 1, label: "Monday", exercises: [
+      { id: "bench",     name: "Barbell bench press", sets: "4 × 6–8",   rest: "2–3 min" },
+      { id: "bbrow",     name: "Barbell row",         sets: "4 × 6–8",   rest: "2–3 min" },
+      { id: "ohp",       name: "Overhead press",      sets: "3 × 6–8",   rest: "2 min" },
+      { id: "pulldown",  name: "Lat pulldown",        sets: "3 × 8–10",  rest: "90 s" },
+      { id: "dbcurl",    name: "Dumbbell curl",       sets: "2 × 10–12", rest: "60 s" },
+      { id: "pushdown",  name: "Triceps pushdown",    sets: "2 × 10–12", rest: "60 s" },
+    ]},
+    { id: "lowerA", name: "Lower A", weekday: 2, label: "Tuesday", exercises: [
+      { id: "squat",     name: "Back squat",          sets: "4 × 6–8",   rest: "2–3 min" },
+      { id: "rdl",       name: "Romanian deadlift",   sets: "3 × 8–10",  rest: "2 min" },
+      { id: "legpress",  name: "Leg press",           sets: "3 × 10–12", rest: "90 s" },
+      { id: "legcurl",   name: "Leg curl",            sets: "3 × 10–12", rest: "60 s" },
+      { id: "calfstand", name: "Standing calf raise", sets: "3 × 12–15", rest: "60 s" },
+    ]},
+    { id: "upperB", name: "Upper B", weekday: 4, label: "Thursday", exercises: [
+      { id: "inclinedb", name: "Incline dumbbell press", sets: "4 × 8–10",  rest: "2 min" },
+      { id: "pullup",    name: "Pull-up",                sets: "4 × 6–10",  rest: "2 min" },
+      { id: "cablerow",  name: "Seated cable row",       sets: "3 × 10–12", rest: "90 s" },
+      { id: "latraise",  name: "Lateral raise",          sets: "3 × 12–15", rest: "60 s" },
+      { id: "hammer",    name: "Hammer curl",            sets: "2 × 10–12", rest: "60 s" },
+      { id: "ohtri",     name: "Overhead triceps extension", sets: "2 × 10–12", rest: "60 s" },
+    ]},
+    { id: "lowerB", name: "Lower B", weekday: 5, label: "Friday", exercises: [
+      { id: "deadlift",  name: "Deadlift",               sets: "3 × 5",     rest: "3 min" },
+      { id: "splitsq",   name: "Bulgarian split squat",  sets: "3 × 8–10",  rest: "90 s" },
+      { id: "hipthrust", name: "Hip thrust",             sets: "3 × 8–12",  rest: "90 s" },
+      { id: "legext",    name: "Leg extension",          sets: "3 × 12–15", rest: "60 s" },
+      { id: "calfseat",  name: "Seated calf raise",      sets: "3 × 12–15", rest: "60 s" },
+    ]},
+  ],
+};
+
+/* ---------------- storage ---------------- */
+const KEY = "liftlog.v1";
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && typeof s === "object") return { current: s.current || {}, lastWeight: s.lastWeight || {}, history: s.history || [] };
+  } catch (e) {}
+  return { current: {}, lastWeight: {}, history: [] };
+}
+let state = load();
+function save() { localStorage.setItem(KEY, JSON.stringify(state)); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
+/* ---------------- helpers ---------------- */
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(() => t.classList.remove("show"), 1800); }
+function dayCur(dayId) { return (state.current[dayId] ||= {}); }
+function exCur(dayId, exId) { return (dayCur(dayId)[exId] ||= { done: false, weight: "" }); }
+
+function pickDefaultDay() {
+  const wd = new Date().getDay();
+  const today = PLAN.days.find((d) => d.weekday === wd);
+  if (today) return today.id;
+  // otherwise: the next planned day after the most recently logged one
+  const last = state.history[0];
+  if (last) {
+    const i = PLAN.days.findIndex((d) => d.id === last.dayId);
+    if (i >= 0) return PLAN.days[(i + 1) % PLAN.days.length].id;
+  }
+  return PLAN.days[0].id;
+}
+let activeDay = pickDefaultDay();
+
+/* ---------------- render ---------------- */
+function renderTabs() {
+  $("tabs").innerHTML = PLAN.days.map((d) =>
+    `<button role="tab" aria-selected="${d.id === activeDay}" data-day="${d.id}">${esc(d.name)} · ${esc(d.label.slice(0,3))}</button>`
+  ).join("");
+}
+function renderDay() {
+  const day = PLAN.days.find((d) => d.id === activeDay);
+  $("dayTitle").textContent = `${day.name} · ${day.label}`;
+  $("rows").innerHTML = day.exercises.map((ex) => {
+    const c = exCur(day.id, ex.id);
+    const last = state.lastWeight[ex.id];
+    return `<div class="row ${c.done ? "done" : ""}" data-ex="${ex.id}">
+      <input type="checkbox" aria-label="Done: ${esc(ex.name)}" ${c.done ? "checked" : ""}>
+      <div><div class="ex-name">${esc(ex.name)}</div>
+           <div class="ex-meta mobile">${esc(ex.sets)} · rest ${esc(ex.rest)}</div></div>
+      <span class="col-wide">${esc(ex.sets)}</span>
+      <span class="col-wide">${esc(ex.rest)}</span>
+      <div><input class="weight" type="text" inputmode="decimal" placeholder="lb" value="${esc(c.weight)}" aria-label="Weight for ${esc(ex.name)}">
+           ${last ? `<span class="last">last: ${esc(last)}</span>` : ""}</div>
+    </div>`;
+  }).join("");
+  updateProgress();
+}
+function updateProgress() {
+  const day = PLAN.days.find((d) => d.id === activeDay);
+  const n = day.exercises.filter((ex) => exCur(day.id, ex.id).done).length;
+  $("count").textContent = `${n} / ${day.exercises.length}`;
+  $("bar").style.width = `${(100 * n) / day.exercises.length}%`;
+}
+function renderHistory() {
+  if (!state.history.length) { $("history").innerHTML = `<p class="empty">No sessions logged yet.</p>`; return; }
+  $("history").innerHTML = state.history.map((s) => {
+    const when = new Date(s.date).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return `<div class="session">
+      <div class="session-head"><strong>${esc(s.dayName)}</strong><span>${esc(when)} <button class="del" data-del="${esc(s.id)}">Delete</button></span></div>
+      <ul>${s.entries.map((e) => `<li class="${e.done ? "" : "skipped"}">${esc(e.name)} — ${e.done ? "" : "skipped"}${e.done && e.weight ? esc(e.weight) + " lb" : ""}${e.done && !e.weight ? "done" : ""}</li>`).join("")}</ul>
+    </div>`;
+  }).join("");
+}
+function renderAll() { $("eyebrow").textContent = PLAN.eyebrow; renderTabs(); renderDay(); renderHistory(); }
+
+/* ---------------- events ---------------- */
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-day]"); if (!b) return;
+  activeDay = b.dataset.day; renderTabs(); renderDay();
+});
+$("rows").addEventListener("change", (e) => {
+  const row = e.target.closest(".row[data-ex]"); if (!row) return;
+  const c = exCur(activeDay, row.dataset.ex);
+  if (e.target.type === "checkbox") { c.done = e.target.checked; row.classList.toggle("done", c.done); updateProgress(); }
+  save();
+});
+$("rows").addEventListener("input", (e) => {
+  if (!e.target.classList.contains("weight")) return;
+  const row = e.target.closest(".row[data-ex]");
+  exCur(activeDay, row.dataset.ex).weight = e.target.value.trim();
+  save();
+});
+$("logBtn").addEventListener("click", () => {
+  const day = PLAN.days.find((d) => d.id === activeDay);
+  const entries = day.exercises.map((ex) => { const c = exCur(day.id, ex.id); return { id: ex.id, name: ex.name, sets: ex.sets, weight: c.weight, done: c.done }; });
+  const doneCount = entries.filter((e) => e.done).length;
+  if (doneCount === 0 && !confirm("Nothing is checked off. Log this session anyway?")) return;
+  state.history.unshift({ id: String(Date.now()), date: new Date().toISOString(), dayId: day.id, dayName: day.name, entries });
+  for (const e of entries) if (e.done && e.weight) state.lastWeight[e.id] = e.weight;
+  // Reset checkboxes; keep weights so next time starts from what you lifted.
+  for (const ex of day.exercises) exCur(day.id, ex.id).done = false;
+  save(); renderDay(); renderHistory();
+  toast(`${day.name} logged (${doneCount}/${entries.length})`);
+});
+$("resetBtn").addEventListener("click", () => {
+  if (!confirm("Clear today's checkmarks and weights for this day?")) return;
+  state.current[activeDay] = {}; save(); renderDay();
+});
+$("history").addEventListener("click", (e) => {
+  const id = e.target.dataset && e.target.dataset.del; if (!id) return;
+  if (!confirm("Delete this logged session?")) return;
+  state.history = state.history.filter((s) => s.id !== id); save(); renderHistory();
+});
+$("exportBtn").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `liftlog-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+$("importFile").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const data = JSON.parse(await f.text());
+    if (!data || !Array.isArray(data.history)) throw new Error("not a Lift Log backup");
+    if (!confirm(`Replace current data with this backup (${data.history.length} sessions)?`)) return;
+    state = { current: data.current || {}, lastWeight: data.lastWeight || {}, history: data.history };
+    save(); renderAll(); toast("Backup restored");
+  } catch (err) { alert("Import failed: " + err.message); }
+  e.target.value = "";
+});
+
+renderAll();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}
+</script>
+</body>
+</html>
